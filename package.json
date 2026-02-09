@@ -1,0 +1,124 @@
+{
+  "name": "elixir-tools",
+  "displayName": "Elixir Tools for Copilot Chat",
+  "description": "Execute Elixir code, run Mix tasks directly from Copilot Chat",
+  "version": "0.1.0",
+  "publisher": "mward-sudo",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "enabledApiProposals": [
+    "mcpToolDefinitions"
+  ],
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "elixir",
+    "copilot",
+    "ai",
+    "code execution",
+    "mix"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguageModelTool:execute-elixir",
+    "onLanguageModelTool:run-mix-task"
+  ],
+  "contributes": {
+    "languageModelTools": [
+      {
+        "name": "execute-elixir",
+        "displayName": "Execute Elixir Code",
+        "modelDescription": "Execute Elixir code snippets and return results",
+        "toolReferenceName": "execute_elixir",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "The Elixir code to execute"
+            },
+            "working_directory": {
+              "type": "string",
+              "description": "Directory to run the code in (defaults to workspace root)"
+            },
+            "timeout_seconds": {
+              "type": "number",
+              "description": "Timeout in seconds (1-300, default 30)",
+              "default": 30
+            }
+          }
+        }
+      },
+      {
+        "name": "run-mix-task",
+        "displayName": "Run Mix Task",
+        "modelDescription": "Run Mix tasks and capture their output",
+        "toolReferenceName": "run_mix_task",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "required": ["task"],
+          "properties": {
+            "task": {
+              "type": "string",
+              "description": "The Mix task to run (e.g., 'test', 'compile', 'format')"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Arguments to pass to the Mix task"
+            },
+            "working_directory": {
+              "type": "string",
+              "description": "Path to the Elixir project (defaults to workspace root)"
+            },
+            "timeout_seconds": {
+              "type": "number",
+              "description": "Timeout in seconds (1-300, default 30)",
+              "default": 30
+            }
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Elixir Tools",
+      "properties": {
+        "elixir-tools.enableLogging": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable debug logging of tool communication"
+        },
+        "elixir-tools.elixirPath": {
+          "type": "string",
+          "description": "Path to Elixir binary for code execution (auto-detected if not set)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.96.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/test-electron": "^2.3.0",
+    "eslint": "^8.50.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {}
+}

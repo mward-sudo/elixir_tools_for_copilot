@@ -1,0 +1,17 @@
+.vscode/
+.vscode-test/
+src/
+**/*.ts
+**/*.map
+.gitignore
+.eslintignore
+*.yaml
+npm-debug.log
+node_modules/
+mcp_server/
+.github/
+**/*.md
+!README.md
+tsconfig.json
+tslint.json
+eslint.json

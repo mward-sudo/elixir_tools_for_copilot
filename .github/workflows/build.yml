@@ -1,0 +1,180 @@
+name: Build and Package
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-elixir-server:
+    name: Build Elixir MCP Server
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            arch: x86_64
+            platform: macos-x64
+          - os: macos-14
+            arch: arm64
+            platform: macos-arm64
+          - os: ubuntu-latest
+            arch: x86_64
+            platform: linux-x64
+          - os: ubuntu-latest
+            arch: arm64
+            platform: linux-arm64
+          - os: windows-latest
+            arch: x86_64
+            platform: windows-x64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Elixir (macOS x64)
+        if: matrix.os == 'macos-latest'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.16"
+          otp-version: "27"
+
+      - name: Install Elixir (macOS ARM)
+        if: matrix.os == 'macos-14'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.16"
+          otp-version: "27"
+
+      - name: Install Elixir (Linux)
+        if: runner.os == 'Linux'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.16"
+          otp-version: "27"
+
+      - name: Install Elixir (Windows)
+        if: runner.os == 'Windows'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.16"
+          otp-version: "27"
+
+      - name: Build Elixir Release
+        working-directory: ./mcp_server
+        run: |
+          mix deps.get
+          MIX_ENV=prod mix release
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-server-${{ matrix.platform }}
+          path: |
+            mcp_server/_build/prod/rel/mcp_server/bin/mcp_server
+            mcp_server/_build/prod/rel/mcp_server/bin/mcp_server.bat
+          if-no-files-found: error
+
+  build-extension:
+    name: Build VS Code Extension
+    needs: build-elixir-server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Install extension dependencies
+        run: npm install
+
+      - name: Compile extension
+        run: npm run compile
+
+      - name: Create bin directories
+        run: |
+          mkdir -p bin/macos-x64
+          mkdir -p bin/macos-arm64
+          mkdir -p bin/linux-x64
+          mkdir -p bin/linux-arm64
+          mkdir -p bin/windows-x64
+
+      - name: Download all server artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: bin-artifacts
+
+      - name: Organize binaries
+        run: |
+          mv bin-artifacts/mcp-server-macos-x64/mcp_server bin/macos-x64/ || true
+          mv bin-artifacts/mcp-server-macos-arm64/mcp_server bin/macos-arm64/ || true
+          mv bin-artifacts/mcp-server-linux-x64/mcp_server bin/linux-x64/ || true
+          mv bin-artifacts/mcp-server-linux-arm64/mcp_server bin/linux-arm64/ || true
+          mv bin-artifacts/mcp-server-windows-x64/mcp_server.bat bin/windows-x64/ || true
+          mv bin-artifacts/mcp-server-windows-x64/mcp_server bin/windows-x64/ || true
+          chmod +x bin/*/mcp_server || true
+          ls -la bin/*/
+
+      - name: Install vsce
+        run: npm install -g @vscode/vsce
+
+      - name: Create VSIX package
+        run: vsce package --no-git-tag-version -o elixir-mcp.vsix
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elixir-mcp-extension
+          path: "*.vsix"
+          if-no-files-found: error
+
+  test-elixir:
+    name: Test Elixir Server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.16"
+          otp-version: "27"
+
+      - name: Run tests
+        working-directory: ./mcp_server
+        run: |
+          mix deps.get
+          mix test
+
+  publish-to-marketplace:
+    name: Publish to VS Code Marketplace
+    needs: build-extension
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download VSIX
+        uses: actions/download-artifact@v4
+        with:
+          name: elixir-mcp-extension
+          path: publish
+
+      - name: Publish to Marketplace
+        run: |
+          npm install -g @vscode/vsce
+          vsce publish -p ${{ secrets.VSCE_PAT }} --packagePath publish/elixir-mcp.vsix
+        continue-on-error: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          files: publish/elixir-mcp.vsix

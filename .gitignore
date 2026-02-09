@@ -1,0 +1,36 @@
+# VS Code
+.vscode/
+*.vsix
+out/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Elixir
+mcp_server/_build/
+mcp_server/deps/
+mcp_server/doc/
+*.beam
+.elixir_ls/
+
+# System
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.env
+.env.local
+
+# IDEs
+.idea/
+*.iml
+.vscode-test
+
+# Build artifacts
+dist/
+release/
+*.tar.gz
