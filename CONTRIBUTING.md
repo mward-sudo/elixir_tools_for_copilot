@@ -85,12 +85,68 @@ Documentation improvements are always welcome:
 
 ## Testing
 
-Before submitting a PR:
+### Elixir Server Tests
 
-1. **Compile**: `npm run compile` - should succeed with no errors
-2. **Manual test**: Press F5 to test in debug VS Code window
-3. **Test all tools**: Try each of the three tools in Copilot Chat
-4. **Check logs**: Verify no errors in Output panel
+The Elixir backend has comprehensive test coverage:
+
+```bash
+cd mcp_server
+mix test
+```
+
+**Test Files:**
+- [mcp_server/test/mcp_server/protocol_test.exs](mcp_server/test/mcp_server/protocol_test.exs) - JSON-RPC 2.0 protocol handling
+- [mcp_server/test/mcp_server/server_test.exs](mcp_server/test/mcp_server/server_test.exs) - Server GenServer lifecycle
+- [mcp_server/test/mcp_server/tools_test.exs](mcp_server/test/mcp_server/tools_test.exs) - Tool registry and listing
+- [mcp_server/test/mcp_server/resources_test.exs](mcp_server/test/mcp_server/resources_test.exs) - Resources API
+- [mcp_server/test/mcp_server/tools/executor_test.exs](mcp_server/test/mcp_server/tools/executor_test.exs) - Code execution
+- [mcp_server/test/mcp_server/tools/mix_runner_test.exs](mcp_server/test/mcp_server/tools/mix_runner_test.exs) - Mix task runner
+- [mcp_server/test/mcp_server/tools/formatter_test.exs](mcp_server/test/mcp_server/tools/formatter_test.exs) - Code formatting
+- [mcp_server/test/mcp_server/tools/command_runner_test.exs](mcp_server/test/mcp_server/tools/command_runner_test.exs) - Command execution
+
+**Test Coverage Guidelines:**
+- Add tests for any new tools or features
+- Test both success and error cases
+- Include timeout scenarios for long-running operations
+- Test edge cases (empty input, invalid parameters, etc.)
+
+**Running Specific Tests:**
+```bash
+# Run specific test file
+mix test test/mcp_server/tools/executor_test.exs
+
+# Run specific test by line number
+mix test test/mcp_server/protocol_test.exs:42
+
+# Run tests with detailed output
+mix test --trace
+```
+
+### TypeScript Extension Tests
+
+**Current Status:** The TypeScript extension currently has no automated tests. Manual testing is required.
+
+**Manual Testing Process:**
+1. Build: `npm run compile`
+2. Launch Extension Development Host: Press F5 in VS Code
+3. Open Copilot Chat in the debug window
+4. Test each tool:
+   - Execute Elixir code: "Can you run: IO.puts('test')?"
+   - Run Mix tasks: "Run my Elixir tests"
+   - Test error handling: "Execute invalid Elixir code"
+5. Check Output panel ("Elixir Tools" channel) for errors
+6. Verify tool responses are correct
+
+**Future: Automated Tests Needed**
+
+Contributions are welcome to add TypeScript tests:
+- Unit tests for tool classes
+- Integration tests for server communication
+- Mock tests for VS Code API interactions
+
+Suggested frameworks:
+- Jest or Mocha for unit tests
+- VS Code extension test framework for integration tests
 
 ## Commit Message Guidelines
 

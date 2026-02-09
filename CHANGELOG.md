@@ -13,14 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tools**:
   - `execute_elixir`: Execute arbitrary Elixir code snippets
   - `run_mix_task`: Run Mix tasks (test, format, compile, etc.)
-  - `format_elixir_code`: Format Elixir code using standard formatter
 - **Features**:
-  - Tool registration in Copilot Chat
+  - Tool registration in Copilot Chat via VS Code Language Model API
   - Configurable execution timeouts (default 30s, max 300s)
   - Debug logging for troubleshooting
   - Platform detection for automatic binary selection
-  - Status bar indicator for tool status
-- **Platforms**: macOS (x64/ARM), Linux (x64/ARM), Windows x64
+  - MCP Resources protocol support (backend)
+- **Platforms**: macOS ARM64 (additional platforms planned)
 
 ### Security
 
@@ -32,12 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### [0.2.0] - Upcoming
 
+- Multi-platform support (macOS x64, Linux x64/ARM64, Windows x64)
+- Code formatting tool integration
+- TypeScript tool wrapper for Resources API
+- Status bar indicator showing server status
 - Persistent IEx session for multi-step workflows
 - Enhanced error parsing and reporting
 - Code evaluation with proper context preservation
-- Module/function discovery and documentation
-- Project dependency parsing
-- Custom test runners
 
 ### Future
 

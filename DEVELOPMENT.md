@@ -5,8 +5,9 @@
 ### Prerequisites
 
 - Node.js 18+ and npm
-- Elixir 1.14+
+- Elixir 1.14+ (for building and testing the server)
 - VS Code 1.85.0+
+- GitHub Copilot Chat 1.110.0+ (with `mcpToolDefinitions` proposed API)
 
 ### Install Dependencies
 
@@ -84,7 +85,8 @@ Each tool manages its own server process lifecycle:
 
 1. **execute-elixir**: Run arbitrary Elixir code
 2. **run-mix-task**: Execute Mix tasks (test, compile, format, etc.)
-3. **format-elixir-code**: Format code using project formatter
+
+**Note:** The `format-elixir-code` tool is implemented in the Elixir backend but not yet registered in the TypeScript extension. See the [Elixir server README](mcp_server/README.md) for backend-only features.
 
 ## Making Changes
 
@@ -117,17 +119,92 @@ cp mcp_server/mcp_server bin/macos-x64/
 
 #### Manual Testing in VS Code
 
-1. `npm run compile` - Build TypeScript
-2. Press F5 to launch extension in debug environment
+1. Build the extension: `npm run compile`
+2. Press F5 to launch Extension Development Host
 3. Open Copilot Chat (Ctrl/Cmd + Shift + I)
-4. Tools should appear in the "@-mention" dropdown
-5. Try using a tool in chat
+4. Try using tools in natural conversation:
+   - "Run my Elixir tests"
+   - "Execute this Elixir code: IO.puts('Hello')"
+   - "What's the output of mix help?"
+
+#### Testing the Elixir Server
+
+The Elixir server has comprehensive test coverage:
+
+```bash
+cd mcp_server
+mix test
+```
+
+Test files:
+- [test/mcp_server/protocol_test.exs](mcp_server/test/mcp_server/protocol_test.exs) - JSON-RPC protocol
+- [test/mcp_server/server_test.exs](mcp_server/test/mcp_server/server_test.exs) - Server lifecycle
+- [test/mcp_server/tools_test.exs](mcp_server/test/mcp_server/tools_test.exs) - Tool registry
+- [test/mcp_server/resources_test.exs](mcp_server/test/mcp_server/resources_test.exs) - Resources API
+- [test/mcp_server/tools/](mcp_server/test/mcp_server/tools/) - Individual tool tests
 
 #### Debugging
 
-- View extension logs: Output panel -> "Elixir Tools" channel
-- Set breakpoints in TypeScript source
-- Use `logger.info()`, `logger.warn()`, `logger.error()` throughout code
+**Extension Side (TypeScript):**
+- Set breakpoints in VS Code source files
+- Press F5 to launch with debugger attached
+- View extension logs: Output panel → "Elixir Tools" channel
+- Enable debug logging: Settings → `elixir-tools.enableLogging: true`
+
+**Server Side (Elixir):**
+The server communicates via stdio, which can be captured for debugging:
+
+```bash
+# Run server and log all stdio communication
+./bin/macos-arm64/mcp_server 2>server_errors.log
+
+# Send test request and see response
+echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | \
+  ./bin/macos-arm64/mcp_server | jq .
+```
+
+**Debugging Protocol Communication:**
+
+1. Enable logging in VS Code settings
+2. Check Output panel for JSON-RPC messages sent to server
+3. Look for request/response pairs to identify failures
+4. Common issues:
+   - Malformed JSON requests
+   - Missing required parameters
+   - Server process crashes (check stderr)
+   - Timeout errors (long-running operations)
+
+**Testing Individual Tools:**
+
+Test tools directly without the VS Code extension:
+
+```bash
+# Execute Elixir code
+echo '{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "execute_elixir",
+    "arguments": {
+      "code": "IO.puts(1 + 1)"
+    }
+  },
+  "id": 1
+}' | ./bin/macos-arm64/mcp_server | jq .
+
+# Run Mix task
+echo '{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "run_mix_task",
+    "arguments": {
+      "task": "help"
+    }
+  },
+  "id": 2
+}' | ./bin/macos-arm64/mcp_server | jq .
+```
 
 #### Testing Server directly
 
@@ -141,27 +218,88 @@ echo '{"jsonrpc":"2.0","method":"execute_elixir","params":{"code":"IO.puts(41 + 
 
 ## Cross-Platform Builds
 
-Each platform needs its own compiled Elixir server binary. Currently, only macOS arm64 is provided.
+**Current Status:** Only macOS ARM64 has a pre-compiled binary in [bin/macos-arm64/](bin/macos-arm64/).
+
+Each platform needs its own compiled Elixir server binary. Escript binaries are platform-specific due to ERTS (Erlang Runtime System) differences.
 
 ### Building for Other Platforms
 
-The Elixir server is compiled as a portable Escript executable. To build for other platforms, you need to compile on (or for) each target:
+The Elixir server is compiled as a portable Escript executable. To build for each target platform:
+
+**macOS ARM64 (Apple Silicon):**
+```bash
+cd mcp_server
+mix deps.get
+mix escript.build
+cp mcp_server ../bin/macos-arm64/mcp_server
+chmod +x ../bin/macos-arm64/mcp_server
+```
+
+**macOS x64 (Intel):**
+```bash
+# Must be run on Intel Mac or use cross-compilation
+cd mcp_server
+mix deps.get
+mix escript.build
+cp mcp_server ../bin/macos-x64/mcp_server
+chmod +x ../bin/macos-x64/mcp_server
+```
 
 **Linux x64:**
 ```bash
+# Must be run on Linux x64 or in Docker container
 cd mcp_server
+mix deps.get
 mix escript.build
-# Then copy to bin/linux-x64/mcp_server
+cp mcp_server ../bin/linux-x64/mcp_server
+chmod +x ../bin/linux-x64/mcp_server
+```
+
+**Linux ARM64:**
+```bash
+# Must be run on ARM64 Linux (e.g., Raspberry Pi, AWS Graviton)
+cd mcp_server
+mix deps.get
+mix escript.build
+cp mcp_server ../bin/linux-arm64/mcp_server
+chmod +x ../bin/linux-arm64/mcp_server
 ```
 
 **Windows x64:**
 ```bash
+# Must be run on Windows with Elixir installed
 cd mcp_server
+mix deps.get
 mix escript.build
-# Then copy to bin/win32-x64/mcp_server.exe
+copy mcp_server ..\bin\win32-x64\mcp_server.exe
 ```
 
-Note: Escript binaries are platform-specific. You must compile on/for the target platform.
+**Using Docker for Cross-Platform Builds:**
+
+```bash
+# Example: Build for Linux x64 using Docker
+docker run --rm -v "$PWD/mcp_server:/app" -w /app elixir:1.14 sh -c "
+  mix local.hex --force && 
+  mix local.rebar --force && 
+  mix deps.get && 
+  mix escript.build
+"
+cp mcp_server/mcp_server bin/linux-x64/mcp_server
+```
+
+**Testing Platform Binaries:**
+
+Each binary should respond to JSON-RPC requests:
+
+```bash
+# Test macOS ARM64 binary
+echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | ./bin/macos-arm64/mcp_server
+
+# Test Linux x64 binary
+echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | ./bin/linux-x64/mcp_server
+
+# Expected output: JSON response with available tools
+```
 
 ## Code Quality
 
@@ -195,24 +333,51 @@ npm run format
 
 ## Troubleshooting Development
 
+### Extension doesn't activate
+
+- Check VS Code version (must be 1.85.0+)
+- Check Copilot Chat version (must be 1.110.0+)
+- Look for activation errors in Output panel → "Elixir Tools"
+- Verify package.json has correct `activationEvents`
+
 ### Tools don't appear in Copilot Chat
 
-- Ensure Copilot Chat 1.110.0+ is installed
-- Check extension is enabled in VS Code
-- Check output panel for errors
-- Reload VS Code window (Cmd/Ctrl + R)
+- Verify `mcpToolDefinitions` proposed API is available
+- Check for registration errors in Output panel
+- Ensure tool classes are properly exported from tools.ts
+- Verify tools are added to `createTools()` in extension.ts
 
-### Tools call but return no output
+### Server process won't start
 
-- Check Elixir server binary exists at detected path
-- Test server directly with JSON-RPC request (see Testing section)
-- Check logs in Output panel -> "Elixir Tools"
+- Verify Elixir is installed: `elixir --version`
+- Check binary exists and has correct permissions:
+  ```bash
+  ls -la bin/macos-arm64/mcp_server
+  chmod +x bin/macos-arm64/mcp_server
+  ```
+- Test server directly:
+  ```bash
+  echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | \
+    ./bin/macos-arm64/mcp_server
+  ```
+- Check for ERTS version mismatches (rebuild server if needed)
 
-### Build errors
+### Elixir tests fail
 
-- Ensure Node 18+: `node --version`
-- Ensure TypeScript installed: `npm install -g typescript`
-- Clean and rebuild: `rm -rf out && npm run compile`
+- Ensure dependencies are installed:
+  ```bash
+  cd mcp_server
+  mix deps.get
+  ```
+- Clean build artifacts:
+  ```bash
+  mix clean
+  mix compile
+  ```
+- Run specific test file:
+  ```bash
+  mix test test/mcp_server/tools_test.exs
+  ```
 
 ## References
 
